@@ -231,8 +231,8 @@ void addTimeToDate(const char* date, const char* time, int minutes, char* result
         day++;
     }
 
-    int daysInMonth[] = {0, 30, 31, 30, 31, 31, 30, 31, 30, 31, 31, 30};
-    while (day > daysInMonth[month - 5]) {
+    int daysInMonth[] = {0, 30, 31, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    while (month <= 12 && day > daysInMonth[month - 5]) {
         day -= daysInMonth[month - 5];
         month++;
     }
@@ -244,6 +244,12 @@ void addUser() {
     string cmd;
     getline(cin, cmd);
     parseCommand(cmd);
+
+    if (strlen(param_u) == 0 || strlen(param_p) == 0 ||
+        strlen(param_n) == 0 || strlen(param_m) == 0) {
+        cout << -1 << endl;
+        return;
+    }
 
     if (userCount == 0) {
         param_g = 10;
@@ -263,8 +269,7 @@ void addUser() {
         return;
     }
 
-    if (strlen(param_c) == 0 || strlen(param_u) == 0 || strlen(param_p) == 0 ||
-        strlen(param_n) == 0 || strlen(param_m) == 0) {
+    if (strlen(param_c) == 0) {
         cout << -1 << endl;
         return;
     }
@@ -544,7 +549,7 @@ void queryTicket() {
     getline(cin, cmd);
     parseCommand(cmd);
 
-    struct TicketResult {
+    static struct TicketResult {
         char trainID[25];
         char from[15];
         char to[15];
@@ -553,9 +558,8 @@ void queryTicket() {
         int price;
         int seat;
         int duration;
-    };
+    } results[5000];
 
-    TicketResult results[5000];
     int resultCount = 0;
 
     for (int i = 0; i < trainCount; i++) {
