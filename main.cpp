@@ -2,6 +2,7 @@
 #include <cstring>
 #include <cstdio>
 #include <string>
+#include <cctype>
 
 using namespace std;
 
@@ -9,7 +10,6 @@ const int MAX_USERS = 20000;
 const int MAX_TRAINS = 20000;
 const int MAX_STATIONS = 100;
 const int MAX_ORDERS = 200000;
-const int MAX_STANDBY = 200000;
 const int MAX_ORDERS_PER_USER = 500;
 
 struct User {
@@ -65,6 +65,118 @@ int trainCount = 0;
 int orderCount = 0;
 int globalTimestamp = 0;
 
+char param_c[25];
+char param_u[25];
+char param_p[35];
+char param_n[20];
+char param_m[35];
+int param_g;
+char param_i[25];
+int param_n_int;
+int param_m_int;
+char param_s[1000];
+char param_p_str[1000];
+char param_x[10];
+char param_t[1000];
+char param_o[1000];
+char param_d[10];
+char param_y;
+char param_f[15];
+char param_t_str[15];
+char param_q[10];
+int param_n_int2;
+
+void resetParams() {
+    param_c[0] = '\0';
+    param_u[0] = '\0';
+    param_p[0] = '\0';
+    param_n[0] = '\0';
+    param_m[0] = '\0';
+    param_g = -1;
+    param_i[0] = '\0';
+    param_n_int = 0;
+    param_m_int = 0;
+    param_s[0] = '\0';
+    param_p_str[0] = '\0';
+    param_x[0] = '\0';
+    param_t[0] = '\0';
+    param_o[0] = '\0';
+    param_d[0] = '\0';
+    param_y = 'G';
+    param_f[0] = '\0';
+    param_t_str[0] = '\0';
+    param_q[0] = '\0';
+    strcpy(param_q, "false");
+    param_n_int2 = 1;
+}
+
+void parseCommand(const string& cmd) {
+    resetParams();
+    size_t pos = 0;
+    while (pos < cmd.length()) {
+        if (cmd[pos] != ' ' && cmd[pos] != '-') {
+            pos++;
+            continue;
+        }
+        if (cmd[pos] == ' ') {
+            pos++;
+            continue;
+        }
+        if (pos + 1 >= cmd.length()) break;
+
+        char key = cmd[pos + 1];
+        pos += 3;
+        if (pos >= cmd.length()) break;
+
+        size_t end = cmd.length();
+        size_t nextSpace = cmd.find(" -", pos);
+        if (nextSpace != string::npos && nextSpace < end) {
+            end = nextSpace;
+        }
+
+        string value = cmd.substr(pos, end - pos);
+
+        switch (key) {
+            case 'c': strncpy(param_c, value.c_str(), 24); param_c[24] = '\0'; break;
+            case 'u': strncpy(param_u, value.c_str(), 24); param_u[24] = '\0'; break;
+            case 'p': strncpy(param_p, value.c_str(), 34); param_p[34] = '\0'; break;
+            case 'n':
+                if (value.find_first_not_of("0123456789") == string::npos) {
+                    param_n_int = atoi(value.c_str());
+                    param_n_int2 = atoi(value.c_str());
+                } else {
+                    strncpy(param_n, value.c_str(), 19); param_n[19] = '\0';
+                }
+                break;
+            case 'm':
+                if (value.find_first_not_of("0123456789") == string::npos) {
+                    param_m_int = atoi(value.c_str());
+                } else {
+                    strncpy(param_m, value.c_str(), 34); param_m[34] = '\0';
+                }
+                break;
+            case 'g': param_g = atoi(value.c_str()); break;
+            case 'i': strncpy(param_i, value.c_str(), 24); param_i[24] = '\0'; break;
+            case 's': strncpy(param_s, value.c_str(), 999); param_s[999] = '\0'; break;
+            case 'x': strncpy(param_x, value.c_str(), 9); param_x[9] = '\0'; break;
+            case 't':
+                if (value.find('|') != string::npos || value.find_first_not_of("0123456789") == string::npos) {
+                    strncpy(param_t, value.c_str(), 999); param_t[999] = '\0';
+                } else {
+                    strncpy(param_t_str, value.c_str(), 14); param_t_str[14] = '\0';
+                }
+                break;
+            case 'o': strncpy(param_o, value.c_str(), 999); param_o[999] = '\0'; break;
+            case 'd': strncpy(param_d, value.c_str(), 9); param_d[9] = '\0'; break;
+            case 'y': param_y = value[0]; break;
+            case 'f': strncpy(param_f, value.c_str(), 14); param_f[14] = '\0'; break;
+            case 'q': strncpy(param_q, value.c_str(), 9); param_q[9] = '\0'; break;
+        }
+
+        pos = end;
+    }
+}
+
 int findUser(const char* username) {
     for (int i = 0; i < userCount; i++) {
         if (strcmp(users[i].username, username) == 0) {
@@ -104,16 +216,6 @@ int dateToDays(const char* date) {
     return days;
 }
 
-void daysToDate(int days, char* date) {
-    int month = 6, day = days;
-    int daysInMonth[] = {0, 30, 31, 30, 31, 31, 30, 31, 30, 31, 31, 30};
-    while (day > daysInMonth[month - 5]) {
-        day -= daysInMonth[month - 5];
-        month++;
-    }
-    sprintf(date, "%02d-%02d", month, day);
-}
-
 void addTimeToDate(const char* date, const char* time, int minutes, char* result) {
     int month, day, hour, minute;
     sscanf(date, "%d-%d", &month, &day);
@@ -139,77 +241,21 @@ void addTimeToDate(const char* date, const char* time, int minutes, char* result
 }
 
 void addUser() {
-    char c[25], u[25], p[35], n[20], m[35];
-    int g = 10;
-    strcpy(c, "");
-    strcpy(u, "");
-    strcpy(p, "");
-    strcpy(n, "");
-    strcpy(m, "");
-
     string cmd;
     getline(cin, cmd);
-
-    size_t pos = 0;
-    while ((pos = cmd.find(" -c ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(c, val.c_str(), 24);
-        c[24] = '\0';
-    }
-    while ((pos = cmd.find(" -u ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(u, val.c_str(), 24);
-        u[24] = '\0';
-    }
-    while ((pos = cmd.find(" -p ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(p, val.c_str(), 34);
-        p[34] = '\0';
-    }
-    while ((pos = cmd.find(" -n ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(n, val.c_str(), 19);
-        n[19] = '\0';
-    }
-    while ((pos = cmd.find(" -m ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(m, val.c_str(), 34);
-        m[34] = '\0';
-    }
-    while ((pos = cmd.find(" -g ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        g = atoi(val.c_str());
-    }
+    parseCommand(cmd);
 
     if (userCount == 0) {
-        g = 10;
-        if (findUser(u) != -1) {
+        param_g = 10;
+        if (findUser(param_u) != -1) {
             cout << -1 << endl;
             return;
         }
-        strcpy(users[userCount].username, u);
-        strcpy(users[userCount].password, p);
-        strcpy(users[userCount].name, n);
-        strcpy(users[userCount].mailAddr, m);
-        users[userCount].privilege = g;
+        strcpy(users[userCount].username, param_u);
+        strcpy(users[userCount].password, param_p);
+        strcpy(users[userCount].name, param_n);
+        strcpy(users[userCount].mailAddr, param_m);
+        users[userCount].privilege = param_g;
         users[userCount].isOnline = false;
         users[userCount].orderCount = 0;
         userCount++;
@@ -217,32 +263,33 @@ void addUser() {
         return;
     }
 
-    if (strlen(c) == 0 || strlen(u) == 0 || strlen(p) == 0 || strlen(n) == 0 || strlen(m) == 0) {
+    if (strlen(param_c) == 0 || strlen(param_u) == 0 || strlen(param_p) == 0 ||
+        strlen(param_n) == 0 || strlen(param_m) == 0) {
         cout << -1 << endl;
         return;
     }
 
-    int cIdx = findUser(c);
+    int cIdx = findUser(param_c);
     if (cIdx == -1 || !users[cIdx].isOnline) {
         cout << -1 << endl;
         return;
     }
 
-    if (findUser(u) != -1) {
+    if (findUser(param_u) != -1) {
         cout << -1 << endl;
         return;
     }
 
-    if (g >= users[cIdx].privilege) {
+    if (param_g >= users[cIdx].privilege) {
         cout << -1 << endl;
         return;
     }
 
-    strcpy(users[userCount].username, u);
-    strcpy(users[userCount].password, p);
-    strcpy(users[userCount].name, n);
-    strcpy(users[userCount].mailAddr, m);
-    users[userCount].privilege = g;
+    strcpy(users[userCount].username, param_u);
+    strcpy(users[userCount].password, param_p);
+    strcpy(users[userCount].name, param_n);
+    strcpy(users[userCount].mailAddr, param_m);
+    users[userCount].privilege = param_g;
     users[userCount].isOnline = false;
     users[userCount].orderCount = 0;
     userCount++;
@@ -250,33 +297,12 @@ void addUser() {
 }
 
 void login() {
-    char u[25], p[35];
-    strcpy(u, "");
-    strcpy(p, "");
-
     string cmd;
     getline(cin, cmd);
+    parseCommand(cmd);
 
-    size_t pos = 0;
-    while ((pos = cmd.find(" -u ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(u, val.c_str(), 24);
-        u[24] = '\0';
-    }
-    while ((pos = cmd.find(" -p ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(p, val.c_str(), 34);
-        p[34] = '\0';
-    }
-
-    int idx = findUser(u);
-    if (idx == -1 || strcmp(users[idx].password, p) != 0 || users[idx].isOnline) {
+    int idx = findUser(param_u);
+    if (idx == -1 || strcmp(users[idx].password, param_p) != 0 || users[idx].isOnline) {
         cout << -1 << endl;
         return;
     }
@@ -286,23 +312,11 @@ void login() {
 }
 
 void logout() {
-    char u[25];
-    strcpy(u, "");
-
     string cmd;
     getline(cin, cmd);
+    parseCommand(cmd);
 
-    size_t pos = 0;
-    if ((pos = cmd.find(" -u ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(u, val.c_str(), 24);
-        u[24] = '\0';
-    }
-
-    int idx = findUser(u);
+    int idx = findUser(param_u);
     if (idx == -1 || !users[idx].isOnline) {
         cout << -1 << endl;
         return;
@@ -313,33 +327,12 @@ void logout() {
 }
 
 void queryProfile() {
-    char c[25], u[25];
-    strcpy(c, "");
-    strcpy(u, "");
-
     string cmd;
     getline(cin, cmd);
+    parseCommand(cmd);
 
-    size_t pos = 0;
-    while ((pos = cmd.find(" -c ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(c, val.c_str(), 24);
-        c[24] = '\0';
-    }
-    while ((pos = cmd.find(" -u ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(u, val.c_str(), 24);
-        u[24] = '\0';
-    }
-
-    int cIdx = findUser(c);
-    int uIdx = findUser(u);
+    int cIdx = findUser(param_c);
+    int uIdx = findUser(param_u);
 
     if (cIdx == -1 || uIdx == -1 || !users[cIdx].isOnline) {
         cout << -1 << endl;
@@ -356,68 +349,12 @@ void queryProfile() {
 }
 
 void modifyProfile() {
-    char c[25], u[25], p[35], n[20], m[35];
-    int g = -1;
-    strcpy(c, "");
-    strcpy(u, "");
-    strcpy(p, "");
-    strcpy(n, "");
-    strcpy(m, "");
-
     string cmd;
     getline(cin, cmd);
+    parseCommand(cmd);
 
-    size_t pos = 0;
-    while ((pos = cmd.find(" -c ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(c, val.c_str(), 24);
-        c[24] = '\0';
-    }
-    while ((pos = cmd.find(" -u ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(u, val.c_str(), 24);
-        u[24] = '\0';
-    }
-    while ((pos = cmd.find(" -p ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(p, val.c_str(), 34);
-        p[34] = '\0';
-    }
-    while ((pos = cmd.find(" -n ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(n, val.c_str(), 19);
-        n[19] = '\0';
-    }
-    while ((pos = cmd.find(" -m ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(m, val.c_str(), 34);
-        m[34] = '\0';
-    }
-    while ((pos = cmd.find(" -g ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        g = atoi(val.c_str());
-    }
-
-    int cIdx = findUser(c);
-    int uIdx = findUser(u);
+    int cIdx = findUser(param_c);
+    int uIdx = findUser(param_u);
 
     if (cIdx == -1 || uIdx == -1 || !users[cIdx].isOnline) {
         cout << -1 << endl;
@@ -429,147 +366,65 @@ void modifyProfile() {
         return;
     }
 
-    if (g != -1 && g >= users[cIdx].privilege) {
+    if (param_g != -1 && param_g >= users[cIdx].privilege) {
         cout << -1 << endl;
         return;
     }
 
-    if (strlen(p) > 0) strcpy(users[uIdx].password, p);
-    if (strlen(n) > 0) strcpy(users[uIdx].name, n);
-    if (strlen(m) > 0) strcpy(users[uIdx].mailAddr, m);
-    if (g != -1) users[uIdx].privilege = g;
+    if (strlen(param_p) > 0) strcpy(users[uIdx].password, param_p);
+    if (strlen(param_n) > 0) strcpy(users[uIdx].name, param_n);
+    if (strlen(param_m) > 0) strcpy(users[uIdx].mailAddr, param_m);
+    if (param_g != -1) users[uIdx].privilege = param_g;
 
     cout << users[uIdx].username << " " << users[uIdx].name << " "
          << users[uIdx].mailAddr << " " << users[uIdx].privilege << endl;
 }
 
 void addTrain() {
-    char i[25], nStr[10], mStr[10], sStr[1000], pStr[1000];
-    char x[10], tStr[1000], oStr[1000], dStr[50], y = 'G';
-
     string cmd;
     getline(cin, cmd);
+    parseCommand(cmd);
 
-    size_t pos = 0;
-    if ((pos = cmd.find(" -i ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(i, val.c_str(), 24);
-        i[24] = '\0';
-    }
-    if ((pos = cmd.find(" -n ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(nStr, val.c_str(), 9);
-        nStr[9] = '\0';
-    }
-    if ((pos = cmd.find(" -m ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(mStr, val.c_str(), 9);
-        mStr[9] = '\0';
-    }
-    if ((pos = cmd.find(" -s ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(sStr, val.c_str(), 999);
-        sStr[999] = '\0';
-    }
-    if ((pos = cmd.find(" -p ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(pStr, val.c_str(), 999);
-        pStr[999] = '\0';
-    }
-    if ((pos = cmd.find(" -x ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(x, val.c_str(), 9);
-        x[9] = '\0';
-    }
-    if ((pos = cmd.find(" -t ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(tStr, val.c_str(), 999);
-        tStr[999] = '\0';
-    }
-    if ((pos = cmd.find(" -o ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(oStr, val.c_str(), 999);
-        oStr[999] = '\0';
-    }
-    if ((pos = cmd.find(" -d ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(dStr, val.c_str(), 49);
-        dStr[49] = '\0';
-    }
-    if ((pos = cmd.find(" -y ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        y = cmd[pos];
-    }
-
-    if (findTrain(i) != -1) {
+    if (findTrain(param_i) != -1) {
         cout << -1 << endl;
         return;
     }
 
-    int stationNum = atoi(nStr);
-    int seatNum = atoi(mStr);
+    int stationNum = param_n_int;
+    int seatNum = param_m_int;
 
-    strcpy(trains[trainCount].trainID, i);
+    strcpy(trains[trainCount].trainID, param_i);
     trains[trainCount].stationNum = stationNum;
     trains[trainCount].seatNum = seatNum;
-    strcpy(trains[trainCount].startTime, x);
-    trains[trainCount].type = y;
+    strcpy(trains[trainCount].startTime, param_x);
+    trains[trainCount].type = param_y;
     trains[trainCount].isReleased = false;
 
-    char* token = strtok(sStr, "|");
+    char* token = strtok(param_s, "|");
     for (int j = 0; j < stationNum && token != NULL; j++) {
         strcpy(trains[trainCount].stations[j].name, token);
         token = strtok(NULL, "|");
     }
 
-    token = strtok(pStr, "|");
+    token = strtok(param_p_str, "|");
     for (int j = 0; j < stationNum - 1 && token != NULL; j++) {
         trains[trainCount].prices[j] = atoi(token);
         token = strtok(NULL, "|");
     }
 
-    token = strtok(tStr, "|");
+    token = strtok(param_t, "|");
     for (int j = 0; j < stationNum - 1 && token != NULL; j++) {
         trains[trainCount].travelTimes[j] = atoi(token);
         token = strtok(NULL, "|");
     }
 
-    token = strtok(oStr, "|");
+    token = strtok(param_o, "|");
     for (int j = 0; j < stationNum - 2 && token != NULL; j++) {
         trains[trainCount].stopoverTimes[j] = atoi(token);
         token = strtok(NULL, "|");
     }
 
-    token = strtok(dStr, "|");
+    token = strtok(param_d, "|");
     strcpy(trains[trainCount].saleDateStart, token);
     token = strtok(NULL, "|");
     strcpy(trains[trainCount].saleDateEnd, token);
@@ -585,23 +440,11 @@ void addTrain() {
 }
 
 void releaseTrain() {
-    char i[25];
-    strcpy(i, "");
-
     string cmd;
     getline(cin, cmd);
+    parseCommand(cmd);
 
-    size_t pos = 0;
-    if ((pos = cmd.find(" -i ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(i, val.c_str(), 24);
-        i[24] = '\0';
-    }
-
-    int idx = findTrain(i);
+    int idx = findTrain(param_i);
     if (idx == -1 || trains[idx].isReleased) {
         cout << -1 << endl;
         return;
@@ -612,43 +455,23 @@ void releaseTrain() {
 }
 
 void queryTrain() {
-    char i[25], d[10];
-    strcpy(i, "");
-    strcpy(d, "");
-
     string cmd;
     getline(cin, cmd);
+    parseCommand(cmd);
 
-    size_t pos = 0;
-    if ((pos = cmd.find(" -i ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(i, val.c_str(), 24);
-        i[24] = '\0';
-    }
-    if ((pos = cmd.find(" -d ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(d, val.c_str(), 9);
-        d[9] = '\0';
-    }
-
-    int idx = findTrain(i);
+    int idx = findTrain(param_i);
     if (idx == -1) {
         cout << -1 << endl;
         return;
     }
 
     Train& train = trains[idx];
-    int dateOffset = dateToDays(d) - dateToDays(train.saleDateStart);
+    int dateOffset = dateToDays(param_d) - dateToDays(train.saleDateStart);
 
     cout << train.trainID << " " << train.type << endl;
 
     int accumPrice = 0;
+    int accumTime = 0;
     char timeBuf[20];
 
     for (int j = 0; j < train.stationNum; j++) {
@@ -657,7 +480,7 @@ void queryTrain() {
         if (j == 0) {
             cout << "xx-xx xx:xx";
         } else {
-            addTimeToDate(d, train.startTime, accumPrice, timeBuf);
+            addTimeToDate(param_d, train.startTime, accumTime, timeBuf);
             cout << timeBuf;
         }
 
@@ -666,7 +489,7 @@ void queryTrain() {
         if (j == train.stationNum - 1) {
             cout << "xx-xx xx:xx";
         } else {
-            addTimeToDate(d, train.startTime, accumPrice, timeBuf);
+            addTimeToDate(param_d, train.startTime, accumTime, timeBuf);
             cout << timeBuf;
         }
 
@@ -680,28 +503,20 @@ void queryTrain() {
 
         if (j < train.stationNum - 1) {
             accumPrice += train.prices[j];
+            accumTime += train.travelTimes[j];
+        }
+        if (j > 0 && j < train.stationNum - 1) {
+            accumTime += train.stopoverTimes[j - 1];
         }
     }
 }
 
 void deleteTrain() {
-    char i[25];
-    strcpy(i, "");
-
     string cmd;
     getline(cin, cmd);
+    parseCommand(cmd);
 
-    size_t pos = 0;
-    if ((pos = cmd.find(" -i ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(i, val.c_str(), 24);
-        i[24] = '\0';
-    }
-
-    int idx = findTrain(i);
+    int idx = findTrain(param_i);
     if (idx == -1 || trains[idx].isReleased) {
         cout << -1 << endl;
         return;
@@ -715,48 +530,9 @@ void deleteTrain() {
 }
 
 void queryTicket() {
-    char s[15], t[15], d[10], p[10];
-    strcpy(s, "");
-    strcpy(t, "");
-    strcpy(d, "");
-    strcpy(p, "time");
-
     string cmd;
     getline(cin, cmd);
-
-    size_t pos = 0;
-    if ((pos = cmd.find(" -s ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(s, val.c_str(), 14);
-        s[14] = '\0';
-    }
-    if ((pos = cmd.find(" -t ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(t, val.c_str(), 14);
-        t[14] = '\0';
-    }
-    if ((pos = cmd.find(" -d ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(d, val.c_str(), 9);
-        d[9] = '\0';
-    }
-    if ((pos = cmd.find(" -p ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(p, val.c_str(), 9);
-        p[9] = '\0';
-    }
+    parseCommand(cmd);
 
     struct TicketResult {
         char trainID[25];
@@ -775,12 +551,12 @@ void queryTicket() {
     for (int i = 0; i < trainCount; i++) {
         if (!trains[i].isReleased) continue;
 
-        int fromIdx = findStationInTrain(trains[i], s);
-        int toIdx = findStationInTrain(trains[i], t);
+        int fromIdx = findStationInTrain(trains[i], param_f);
+        int toIdx = findStationInTrain(trains[i], param_t_str);
 
         if (fromIdx == -1 || toIdx == -1 || fromIdx >= toIdx) continue;
 
-        int dateOffset = dateToDays(d) - dateToDays(trains[i].saleDateStart);
+        int dateOffset = dateToDays(param_d) - dateToDays(trains[i].saleDateStart);
         if (dateOffset < 0 || dateOffset > 99) continue;
 
         int minSeat = trains[i].seatNum;
@@ -804,8 +580,8 @@ void queryTicket() {
         }
 
         strcpy(results[resultCount].trainID, trains[i].trainID);
-        strcpy(results[resultCount].from, s);
-        strcpy(results[resultCount].to, t);
+        strcpy(results[resultCount].from, param_f);
+        strcpy(results[resultCount].to, param_t_str);
 
         char timeBuf[20];
         int timeFromStart = 0;
@@ -814,11 +590,11 @@ void queryTicket() {
             if (j > 0) timeFromStart += trains[i].stopoverTimes[j - 1];
         }
 
-        addTimeToDate(d, trains[i].startTime, timeFromStart, timeBuf);
+        addTimeToDate(param_d, trains[i].startTime, timeFromStart, timeBuf);
         strcpy(results[resultCount].leaveTime, timeBuf);
 
         int timeToStart = timeFromStart + duration;
-        addTimeToDate(d, trains[i].startTime, timeToStart, timeBuf);
+        addTimeToDate(param_d, trains[i].startTime, timeToStart, timeBuf);
         strcpy(results[resultCount].arriveTime, timeBuf);
 
         results[resultCount].price = price;
@@ -830,7 +606,7 @@ void queryTicket() {
     for (int i = 0; i < resultCount - 1; i++) {
         for (int j = i + 1; j < resultCount; j++) {
             bool swap = false;
-            if (strcmp(p, "time") == 0) {
+            if (strcmp(param_q, "time") == 0) {
                 if (results[j].duration < results[i].duration ||
                     (results[j].duration == results[i].duration && strcmp(results[j].trainID, results[i].trainID) < 0)) {
                     swap = true;
@@ -858,149 +634,43 @@ void queryTicket() {
 }
 
 void queryTransfer() {
-    char s[15], t[15], d[10], p[10];
-    strcpy(s, "");
-    strcpy(t, "");
-    strcpy(d, "");
-    strcpy(p, "time");
-
     string cmd;
     getline(cin, cmd);
-
-    size_t pos = 0;
-    if ((pos = cmd.find(" -s ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(s, val.c_str(), 14);
-        s[14] = '\0';
-    }
-    if ((pos = cmd.find(" -t ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(t, val.c_str(), 14);
-        t[14] = '\0';
-    }
-    if ((pos = cmd.find(" -d ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(d, val.c_str(), 9);
-        d[9] = '\0';
-    }
-    if ((pos = cmd.find(" -p ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(p, val.c_str(), 9);
-        p[9] = '\0';
-    }
-
+    parseCommand(cmd);
     cout << 0 << endl;
 }
 
 void buyTicket() {
-    char u[25], i[25], d[10], f[15], t[15], nStr[10], q[10];
-    strcpy(u, "");
-    strcpy(i, "");
-    strcpy(d, "");
-    strcpy(f, "");
-    strcpy(t, "");
-    strcpy(nStr, "");
-    strcpy(q, "false");
-
     string cmd;
     getline(cin, cmd);
+    parseCommand(cmd);
 
-    size_t pos = 0;
-    if ((pos = cmd.find(" -u ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(u, val.c_str(), 24);
-        u[24] = '\0';
-    }
-    if ((pos = cmd.find(" -i ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(i, val.c_str(), 24);
-        i[24] = '\0';
-    }
-    if ((pos = cmd.find(" -d ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(d, val.c_str(), 9);
-        d[9] = '\0';
-    }
-    if ((pos = cmd.find(" -n ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(nStr, val.c_str(), 9);
-        nStr[9] = '\0';
-    }
-    if ((pos = cmd.find(" -f ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(f, val.c_str(), 14);
-        f[14] = '\0';
-    }
-    if ((pos = cmd.find(" -t ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(t, val.c_str(), 14);
-        t[14] = '\0';
-    }
-    if ((pos = cmd.find(" -q ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(q, val.c_str(), 9);
-        q[9] = '\0';
-    }
-
-    int uIdx = findUser(u);
+    int uIdx = findUser(param_u);
     if (uIdx == -1 || !users[uIdx].isOnline) {
         cout << -1 << endl;
         return;
     }
 
-    int trainIdx = findTrain(i);
+    int trainIdx = findTrain(param_i);
     if (trainIdx == -1 || !trains[trainIdx].isReleased) {
         cout << -1 << endl;
         return;
     }
 
-    int fromIdx = findStationInTrain(trains[trainIdx], f);
-    int toIdx = findStationInTrain(trains[trainIdx], t);
+    int fromIdx = findStationInTrain(trains[trainIdx], param_f);
+    int toIdx = findStationInTrain(trains[trainIdx], param_t_str);
     if (fromIdx == -1 || toIdx == -1 || fromIdx >= toIdx) {
         cout << -1 << endl;
         return;
     }
 
-    int num = atoi(nStr);
+    int num = param_n_int;
     if (num <= 0 || num > trains[trainIdx].seatNum) {
         cout << -1 << endl;
         return;
     }
 
-    int dateOffset = dateToDays(d) - dateToDays(trains[trainIdx].saleDateStart);
+    int dateOffset = dateToDays(param_d) - dateToDays(trains[trainIdx].saleDateStart);
     if (dateOffset < 0 || dateOffset > 99) {
         cout << -1 << endl;
         return;
@@ -1023,11 +693,11 @@ void buyTicket() {
             trains[trainIdx].dailySeats[dateOffset][j] -= num;
         }
 
-        strcpy(orders[orderCount].username, u);
-        strcpy(orders[orderCount].trainID, i);
-        strcpy(orders[orderCount].date, d);
-        strcpy(orders[orderCount].startStation, f);
-        strcpy(orders[orderCount].endStation, t);
+        strcpy(orders[orderCount].username, param_u);
+        strcpy(orders[orderCount].trainID, param_i);
+        strcpy(orders[orderCount].date, param_d);
+        strcpy(orders[orderCount].startStation, param_f);
+        strcpy(orders[orderCount].endStation, param_t_str);
         strcpy(orders[orderCount].status, "success");
         orders[orderCount].price = price;
         orders[orderCount].num = num;
@@ -1039,7 +709,7 @@ void buyTicket() {
             timeFromStart += trains[trainIdx].travelTimes[j];
             if (j > 0) timeFromStart += trains[trainIdx].stopoverTimes[j - 1];
         }
-        addTimeToDate(d, trains[trainIdx].startTime, timeFromStart, timeBuf);
+        addTimeToDate(param_d, trains[trainIdx].startTime, timeFromStart, timeBuf);
         strcpy(orders[orderCount].leaveTime, timeBuf);
 
         int timeToStart = timeFromStart;
@@ -1047,19 +717,19 @@ void buyTicket() {
             timeToStart += trains[trainIdx].travelTimes[j];
             if (j > fromIdx) timeToStart += trains[trainIdx].stopoverTimes[j - 1];
         }
-        addTimeToDate(d, trains[trainIdx].startTime, timeToStart, timeBuf);
+        addTimeToDate(param_d, trains[trainIdx].startTime, timeToStart, timeBuf);
         strcpy(orders[orderCount].arriveTime, timeBuf);
 
         users[uIdx].orderIds[users[uIdx].orderCount++] = orderCount;
         orderCount++;
 
         cout << price * num << endl;
-    } else if (strcmp(q, "true") == 0) {
-        strcpy(orders[orderCount].username, u);
-        strcpy(orders[orderCount].trainID, i);
-        strcpy(orders[orderCount].date, d);
-        strcpy(orders[orderCount].startStation, f);
-        strcpy(orders[orderCount].endStation, t);
+    } else if (strcmp(param_q, "true") == 0) {
+        strcpy(orders[orderCount].username, param_u);
+        strcpy(orders[orderCount].trainID, param_i);
+        strcpy(orders[orderCount].date, param_d);
+        strcpy(orders[orderCount].startStation, param_f);
+        strcpy(orders[orderCount].endStation, param_t_str);
         strcpy(orders[orderCount].status, "pending");
         orders[orderCount].price = price;
         orders[orderCount].num = num;
@@ -1071,7 +741,7 @@ void buyTicket() {
             timeFromStart += trains[trainIdx].travelTimes[j];
             if (j > 0) timeFromStart += trains[trainIdx].stopoverTimes[j - 1];
         }
-        addTimeToDate(d, trains[trainIdx].startTime, timeFromStart, timeBuf);
+        addTimeToDate(param_d, trains[trainIdx].startTime, timeFromStart, timeBuf);
         strcpy(orders[orderCount].leaveTime, timeBuf);
 
         int timeToStart = timeFromStart;
@@ -1079,7 +749,7 @@ void buyTicket() {
             timeToStart += trains[trainIdx].travelTimes[j];
             if (j > fromIdx) timeToStart += trains[trainIdx].stopoverTimes[j - 1];
         }
-        addTimeToDate(d, trains[trainIdx].startTime, timeToStart, timeBuf);
+        addTimeToDate(param_d, trains[trainIdx].startTime, timeToStart, timeBuf);
         strcpy(orders[orderCount].arriveTime, timeBuf);
 
         users[uIdx].orderIds[users[uIdx].orderCount++] = orderCount;
@@ -1092,23 +762,11 @@ void buyTicket() {
 }
 
 void queryOrder() {
-    char u[25];
-    strcpy(u, "");
-
     string cmd;
     getline(cin, cmd);
+    parseCommand(cmd);
 
-    size_t pos = 0;
-    if ((pos = cmd.find(" -u ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(u, val.c_str(), 24);
-        u[24] = '\0';
-    }
-
-    int idx = findUser(u);
+    int idx = findUser(param_u);
     if (idx == -1 || !users[idx].isOnline) {
         cout << -1 << endl;
         return;
@@ -1126,38 +784,17 @@ void queryOrder() {
 }
 
 void refundTicket() {
-    char u[25], nStr[10];
-    strcpy(u, "");
-    strcpy(nStr, "1");
-
     string cmd;
     getline(cin, cmd);
+    parseCommand(cmd);
 
-    size_t pos = 0;
-    if ((pos = cmd.find(" -u ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(u, val.c_str(), 24);
-        u[24] = '\0';
-    }
-    if ((pos = cmd.find(" -n ")) != string::npos) {
-        cmd.erase(pos, 4);
-        size_t end = cmd.find(" -", pos);
-        if (end == string::npos) end = cmd.length();
-        string val = cmd.substr(pos, end - pos);
-        strncpy(nStr, val.c_str(), 9);
-        nStr[9] = '\0';
-    }
-
-    int idx = findUser(u);
+    int idx = findUser(param_u);
     if (idx == -1 || !users[idx].isOnline) {
         cout << -1 << endl;
         return;
     }
 
-    int n = atoi(nStr);
+    int n = param_n_int2;
     if (n < 1 || n > users[idx].orderCount) {
         cout << -1 << endl;
         return;
