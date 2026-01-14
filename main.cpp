@@ -400,31 +400,41 @@ void addTrain() {
     trains[trainCount].type = param_y;
     trains[trainCount].isReleased = false;
 
-    char* token = strtok(param_s, "|");
+    char tempS[1000];
+    strcpy(tempS, param_s);
+    char* token = strtok(tempS, "|");
     for (int j = 0; j < stationNum && token != NULL; j++) {
         strcpy(trains[trainCount].stations[j].name, token);
         token = strtok(NULL, "|");
     }
 
-    token = strtok(param_p_str, "|");
+    char tempP[1000];
+    strcpy(tempP, param_p_str);
+    token = strtok(tempP, "|");
     for (int j = 0; j < stationNum - 1 && token != NULL; j++) {
         trains[trainCount].prices[j] = atoi(token);
         token = strtok(NULL, "|");
     }
 
-    token = strtok(param_t, "|");
+    char tempT[1000];
+    strcpy(tempT, param_t);
+    token = strtok(tempT, "|");
     for (int j = 0; j < stationNum - 1 && token != NULL; j++) {
         trains[trainCount].travelTimes[j] = atoi(token);
         token = strtok(NULL, "|");
     }
 
-    token = strtok(param_o, "|");
+    char tempO[1000];
+    strcpy(tempO, param_o);
+    token = strtok(tempO, "|");
     for (int j = 0; j < stationNum - 2 && token != NULL; j++) {
         trains[trainCount].stopoverTimes[j] = atoi(token);
         token = strtok(NULL, "|");
     }
 
-    token = strtok(param_d, "|");
+    char tempD[100];
+    strcpy(tempD, param_d);
+    token = strtok(tempD, "|");
     strcpy(trains[trainCount].saleDateStart, token);
     token = strtok(NULL, "|");
     strcpy(trains[trainCount].saleDateEnd, token);
